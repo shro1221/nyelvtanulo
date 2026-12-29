@@ -1,0 +1,15 @@
+services:
+  nyelvtanulo:
+    build: .
+    container_name: nyelvtanulo
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - TZ=Europe/Budapest
+      # Ha a szerver kívülről is elérhető, adj meg egy jelszót (felhasználónév bármi lehet):
+      # - APP_PASSWORD=valami-eros-jelszo
+    volumes:
+      - ./data:/data
+      # Az app fájljai innen jönnek, így a frissítéshez nem kell újraépíteni:
+      - ./public:/app/public:ro

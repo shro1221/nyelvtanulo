@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nyelvtanuló">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#E8EAE5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Nyelvtanuló</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><button class="stamp hz" id="langBtn" aria-label="Nyelv váltása">中</button><div class="brand-t"><b id="appTitle">Kínai</b><small>Nyelvtanuló</small></div></div>
+  <div class="hstats">
+    <div class="hstat" title="Napi sorozat"><b id="hStreak">0</b> nap</div>
+    <div class="hstat" title="Napi cél"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--rule)" stroke-width="4"/><circle id="ringArc" cx="18" cy="18" r="15" fill="none" stroke="var(--warn)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/></svg><span><b id="hXp">0/20</b> XP</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="view on" id="v-path"><div id="path"></div></section>
+
+  <section class="view" id="v-review">
+    <div id="rv-home" class="card">
+      <h2>Ismétlés</h2>
+      <p class="muted small" style="margin:0">A leckékben tanult szavak itt térnek vissza. Amit jól tudsz, ritkábban jön elő, amit nem, hamarabb újra.</p>
+      <div class="stats3">
+        <div class="stat"><div class="n" id="rvDue">0</div><small>esedékes</small></div>
+        <div class="stat"><div class="n" id="rvLearned">0</div><small>tanult szó</small></div>
+        <div class="stat"><div class="n" id="rvMastered">0</div><small>jól megy</small></div>
+      </div>
+      <button class="btn primary block" id="rvStart">Ismétlés indítása</button>
+      <button class="btn block hidden" id="rvExtra" style="margin-top:12px">Gyakorlás mégis (10 szó)</button>
+    </div>
+    <div id="rv-sess" class="hidden">
+      <div class="row between small muted"><span id="rvCount">1 / 10</span><button class="btn" id="rvQuit" style="padding:6px 12px;font-size:13px">Kilépés</button></div>
+      <div class="progressbar" style="margin-top:8px"><i id="rvBar" style="width:0"></i></div>
+      <div class="flash" id="flash"><div class="flash-inner"><div class="face front" id="front"></div><div class="face back" id="back"></div></div></div>
+      <div id="rvFlipArea"><button class="btn primary block" id="rvFlip">Megfordítás</button></div>
+      <div class="rates hidden" id="rates">
+        <button class="btn red" data-r="again">Nem tudtam<small>újra most</small></button>
+        <button class="btn" data-r="hard" style="background:var(--warn);color:#fff;box-shadow:0 4px 0 color-mix(in srgb,var(--warn) 60%,#000)">Nehéz<small>holnap</small></button>
+        <button class="btn green" data-r="good">Tudtam<small id="goodHint">3 nap</small></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-dict">
+    <input class="search" id="search" type="search" placeholder="Keresés: 你好, ni hao, szia…" autocomplete="off">
+    <div class="chips" id="dictCats" style="margin-top:10px"></div>
+    <button class="btn block" id="addToggle" style="margin-top:12px">+ Saját szó hozzáadása</button>
+    <div class="card hidden" id="addForm" style="margin-top:12px">
+      <h3>Új szó</h3>
+      <label class="field"><span id="fHzLabel">Írásjegy(ek)</span><input id="fHz" class="hz" placeholder="学习"></label>
+      <label class="field"><span id="fPyLabel">Pinyin – számokkal is írhatod: xue2 xi2</span><input id="fPy" placeholder="xué xí"><div class="preview" id="fPyPrev"></div></label>
+      <label class="field"><span>Jelentés</span><input id="fHu" placeholder="tanulni"></label>
+      <div class="row"><button class="btn grow" id="addCancel">Mégse</button><button class="btn primary grow" id="addSave">Mentés</button></div>
+    </div>
+    <div class="small muted" id="dictInfo" style="margin-top:12px"></div>
+    <div class="list" id="dictList"></div>
+  </section>
+
+  <section class="view" id="v-prof">
+    <div class="card">
+      <h2>Profil</h2>
+      <div class="stats2">
+        <div class="stat"><div class="n" id="pXp">0</div><small>összes XP</small></div>
+        <div class="stat"><div class="n" id="pStreak">0</div><small>napos sorozat</small></div>
+        <div class="stat"><div class="n" id="pWords">0</div><small>tanult szó</small></div>
+        <div class="stat"><div class="n" id="pLessons">0</div><small>kész lecke</small></div>
+      </div>
+      <h3>XP az utolsó 14 napban</h3>
+      <div class="bars14" id="bars14"></div>
+      <div class="small muted" style="margin-top:6px">Kiemelve: elérted a napi célt</div>
+    </div>
+    <div class="card" id="pTestCard">
+      <h3>Tudásfelmérő</h3>
+      <p class="small muted" style="margin-top:0" id="pPlace">Még nem töltötted ki.</p>
+      <button class="btn block" id="pTest">Felmérés indítása</button>
+    </div>
+    <div class="card" id="toneCard">
+      <h3>Tónusok színei</h3>
+      <div class="legend"><span class="t1">● 1. ā magas</span><span class="t2">● 2. á emelkedő</span><span class="t3">● 3. ǎ mély</span><span class="t4">● 4. à eső</span><span class="t5">● semleges</span></div>
+    </div>
+    <div class="card">
+      <h3>Beállítások</h3>
+      <div class="setting"><div>Napi cél (XP)</div><div class="seg" id="setGoal"><button data-v="10">10</button><button data-v="20">20</button><button data-v="30">30</button><button data-v="50">50</button></div></div>
+      <div class="setting"><div id="pyLabel">Pinyin mutatása</div><button class="switch" id="setPy" aria-label="Pinyin mutatása"></button></div>
+      <div class="setting"><div>Hallgatós feladatok<div class="small muted" id="listenNote" style="font-weight:600"></div></div><button class="switch" id="setListen" aria-label="Hallgatós feladatok"></button></div>
+      <div class="setting"><div>Automatikus felolvasás</div><button class="switch" id="setAuto" aria-label="Automatikus felolvasás"></button></div>
+      <div class="setting"><div>Beszéd sebessége</div><input type="range" id="setRate" min="0.5" max="1.2" step="0.1"></div>
+      <div class="setting"><div class="small muted">Hang tesztelése</div><button class="btn ghost" id="testVoice" style="padding:7px 12px;font-size:14px">Meghallgatom</button></div>
+    </div>
+    <div class="card">
+      <h3>Nyelv</h3>
+      <p class="small muted" style="margin-top:0">A két nyelv haladása külön tárolódik.</p>
+      <button class="btn block" id="pLang">Nyelv váltása</button>
+    </div>
+    <div class="card">
+      <h3>Adatok</h3>
+      <p class="small muted" style="margin-top:0" id="syncNote">A haladásod ebben a böngészőben tárolódik, ezen az eszközön.</p>
+      <div class="row" style="margin-bottom:10px"><button class="btn ghost grow" id="expBtn">Haladás másolása</button><button class="btn ghost grow" id="impBtn">Haladás betöltése</button></div>
+      <div id="impBox" class="hidden" style="margin-bottom:12px"><textarea id="impText" rows="4" style="width:100%;font:13px var(--ui);padding:10px;border:1px solid var(--rule);border-radius:3px;background:var(--paper);color:var(--ink)" placeholder="Illeszd be ide a másolt haladást"></textarea><button class="btn primary block" id="impDo" style="margin-top:8px">Betöltés</button></div>
+      <button class="btn block" id="resetBtn">Haladás törlése</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar"><div class="in">
+  <button class="tab on" data-v="v-path">Leckék</button>
+  <button class="tab" data-v="v-review">Ismétlés<span class="badge hidden" id="dueBadge"></span></button>
+  <button class="tab" data-v="v-dict">Szótár</button>
+  <button class="tab" data-v="v-prof">Profil</button>
+</div></nav>
+
+<div id="sheetHost"></div>
+<div id="lesson" class="hidden">
+  <div class="l-top"><button class="l-x" id="lClose">×</button><div class="lbar"><i id="lBar" style="width:0"></i></div><span class="hearts hidden" id="lHearts"></span></div>
+  <div class="l-body" id="lBody"></div>
+  <div class="l-foot" id="lFoot"><div class="in" id="lFootIn"></div></div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="langPick" class="hidden"><div class="lp-in">
+  <h1>Melyik nyelvet tanulod most?</h1>
+  <p>Később a bal felső jelre koppintva bármikor válthatsz. A haladásod nyelvenként külön megmarad.</p>
+  <button class="lp-opt" data-lang="zh"><span class="lp-g zh">中</span><span class="lp-t"><b>Kínai</b><span class="lp-d">HSK 1–3, élethelyzetek, villamosság, szleng, párbeszédek</span><em id="lpZh"></em></span></button>
+  <button class="lp-opt" data-lang="ar"><span class="lp-g ar">ع</span><span class="lp-t"><b>Arab</b><span class="lp-d">Ábécé, alapok, Omán: helyzetek, munka, öböl-menti beszéd, párbeszédek</span><em id="lpAr"></em></span></button>
+  <button class="btn text block lp-close hidden" id="lpClose">Mégse</button>
+</div></div>
+
+<script src="js/01-alap.js"></script>
+<script src="js/02-kinai-egysegek-1.js"></script>
+<script src="js/03-kinai-egysegek-2.js"></script>
+<script src="js/04-kinai-egysegek-3.js"></script>
+<script src="js/05-arab-tananyag.js"></script>
+<script src="js/06-nyelvtan.js"></script>
+<script src="js/07-app-1.js"></script>
+<script src="js/08-app-2.js"></script>
+
+</body>
+</html>

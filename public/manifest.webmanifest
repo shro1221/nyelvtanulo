@@ -1,0 +1,11 @@
+{
+  "name": "Nyelvtanuló – kínai és arab",
+  "short_name": "Nyelvtanuló",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#E8EAE5",
+  "theme_color": "#E8EAE5",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
