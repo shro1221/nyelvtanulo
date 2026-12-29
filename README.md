@@ -12,7 +12,7 @@ cd nyelvtanulo
 docker compose up -d --build
 ```
 
-Megnyitás: `http://SZERVER-IP:8080`
+Megnyitás: `http://SZERVER-IP:8484`
 
 ## Automatikus frissítés
 
@@ -31,6 +31,10 @@ Safariban nyisd meg a címet → **Megosztás** → **Hozzáadás a főképerny�
 
 - Ajánlott: **Tailscale** a szerveren és a telefonon, portnyitás nélkül.
 - Ha portot nyitsz, a `docker-compose.yml`-ben állíts be `APP_PASSWORD`-öt.
+
+## Másik port
+
+A `docker-compose.yml`-ben a `"8484:8080"` sor első számát írd át, majd `docker compose up -d`.
 
 ## Felépítés
 
