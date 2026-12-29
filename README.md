@@ -9,8 +9,10 @@ A tárolót a Claude frissíti; a szerver 5 percenként magától letölti az ú
 cd ~
 git clone https://github.com/shro1221/nyelvtanulo.git
 cd nyelvtanulo
-docker compose up -d --build
+docker compose up -d
 ```
+
+Nem kell építeni: a hivatalos `node:22-alpine` képet egyszer letölti, a kódot a mappából olvassa.
 
 Megnyitás: `http://SZERVER-IP:8484`
 
@@ -21,7 +23,16 @@ chmod +x ~/nyelvtanulo/update.sh
 (crontab -l 2>/dev/null; echo "*/5 * * * * $HOME/nyelvtanulo/update.sh >> $HOME/nyelvtanulo/update.log 2>&1") | crontab -
 ```
 
-Ha csak az app változik, azonnal él (a `public` mappa közvetlenül a konténerbe van kötve). Ha a szerver is változik, a szkript újraépíti a konténert. A haladás (`data/`) sosem íródik felül.
+Ha csak az app változik, azonnal él. Ha a szerver is változik, a szkript újraindítja a konténert. A haladás (`data/`) sosem íródik felül.
+A felhasználónak a `docker` csoportban kell lennie: `sudo usermod -aG docker $USER`, majd ki- és bejelentkezés.
+
+## Ha a kép letöltése IPv6-hiba miatt nem megy
+
+```
+sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
+docker pull node:22-alpine
+sudo sysctl -w net.ipv6.conf.all.disable_ipv6=0
+```
 
 ## iPhone: app a főképernyőn
 

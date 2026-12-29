@@ -6,7 +6,7 @@ OLD=$(git rev-parse HEAD)
 git pull -q --ff-only || exit 1
 NEW=$(git rev-parse HEAD)
 [ "$OLD" = "$NEW" ] && exit 0
-if git diff --name-only "$OLD" "$NEW" | grep -qE '^(server\.js|Dockerfile|docker-compose\.yml)$'; then
-  docker compose up -d --build
+if git diff --name-only "$OLD" "$NEW" | grep -qE '^(server\.js|docker-compose\.yml)$'; then
+  docker compose up -d --force-recreate
 fi
 echo "$(date '+%F %T') frissítve: $NEW"

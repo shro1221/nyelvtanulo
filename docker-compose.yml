@@ -1,16 +1,21 @@
 services:
   nyelvtanulo:
-    build: .
+    # Nem kell építeni: a hivatalos Node képet használja, a kódot a mappából kapja.
+    image: node:22-alpine
     container_name: nyelvtanulo
     restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.js"]
     ports:
       # A szerveren a 8484-es porton érhető el (a 8080-at a BitTorrent használja).
       - "8484:8080"
     environment:
       - TZ=Europe/Budapest
+      - PORT=8080
+      - DATA_DIR=/data
       # Ha a szerver kívülről is elérhető, adj meg egy jelszót (felhasználónév bármi lehet):
       # - APP_PASSWORD=valami-eros-jelszo
     volumes:
-      - ./data:/data
-      # Az app fájljai innen jönnek, így a frissítéshez nem kell újraépíteni:
+      - ./server.js:/app/server.js:ro
       - ./public:/app/public:ro
+      - ./data:/data
