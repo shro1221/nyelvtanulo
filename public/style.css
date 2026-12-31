@@ -287,3 +287,20 @@ input[type=range]{width:130px;accent-color:var(--accent)}
 .lp-opt em{display:block;font-style:normal;font-size:13px;font-weight:600;margin-top:6px}
 .lp-close{margin-top:22px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* beírós feladat, mondatbemutató, szókártya */
+.type-q{font-size:24px;font-weight:700;margin:4px 0 16px}
+.type-in{width:100%;padding:14px;border:1.5px solid var(--ink);border-radius:3px;background:var(--sheet);font-size:20px;font-family:var(--ui)}
+.type-in.ok{border-color:var(--ok)}.type-in.bad{border-color:var(--bad)}
+.hint-box{margin-top:12px;font-size:15px;color:var(--muted)}
+.hint-box .hz{font-size:30px;color:var(--ink)}
+.sint{background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:20px 16px;position:relative}
+.sint .hz{font-size:30px;line-height:1.4}
+.lang-ar .sint .hz{font-size:30px;line-height:1.8}
+.sint .py{font-size:16px;color:var(--muted);margin-top:4px}
+.sint .hu{font-size:19px;font-weight:600;margin-top:10px}
+.sint .spk{position:absolute;top:12px;right:12px}
+.ws-big{font-size:84px;line-height:1.15;text-align:center;margin:6px 0}
+.lang-ar .ws-big{font-size:64px;line-height:1.6}
+.ws-meta{display:flex;gap:18px;justify-content:center;font-size:13px;color:var(--muted);margin:8px 0 14px}
+.rev-tag{display:inline-block;font-size:12px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:2px;padding:1px 6px;margin-bottom:8px}

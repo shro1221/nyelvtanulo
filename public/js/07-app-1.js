@@ -158,7 +158,27 @@ function toneVariants(py) {
 
 // ================= FELOLVASÁS =================
 let voices = [], warned = false;
-const loadVoices = () => { try { voices = speechSynthesis.getVoices(); } catch (e) {} };
+const loadVoices = () => { try { voices = speechSynthesis.getVoices(); } catch (e) {} if (typeof onVoicesLoaded === 'function') onVoicesLoaded(); };
+// ---- a legjobb elérhető hang kiválasztása ----
+const vlang = v => (v.lang || '').replace('_', '-').toLowerCase();
+function langVoices() { const p = LCFG.speech.slice(0, 2).toLowerCase(); return voices.filter(v => vlang(v).startsWith(p) || LCFG.vre.test(v.lang || '')); }
+function voiceTier(v) {
+  const id = (v.name + ' ' + (v.voiceURI || '')).toLowerCase();
+  if (/eloquence|novelty|compact|espeak/.test(id) || /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/.test(id)) return 0;
+  if (/premium/.test(id)) return 4;
+  if (/enhanced|natural|neural|wavenet|siri/.test(id)) return 3;
+  if (/online|google/.test(id)) return 2;
+  return 1;
+}
+function voiceScore(v) {
+  let s = voiceTier(v) * 100;
+  if (vlang(v) === LCFG.speech.toLowerCase()) s += 15;
+  if (ZH && /hk|tw|yue|canton/i.test((v.lang || '') + v.name)) s -= 80;
+  if (v.localService === false) s += 5;
+  return s;
+}
+const sortedVoices = () => langVoices().slice().sort((a, b) => voiceScore(b) - voiceScore(a));
+function bestVoice() { const vs = sortedVoices(); if (!vs.length) return null; return (S.settings.voiceName && vs.find(v => v.name === S.settings.voiceName)) || vs[0]; }
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
 const listenOff = () => !S.settings.listenOn || Date.now() < (S.settings.noListenUntil || 0);
 function autoSay(text) { if (S.settings.autoSpeak && !listenOff()) speak(text); }
@@ -177,7 +197,7 @@ function speak(text, pitch, queue) {
   try {
     if (!queue) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text); u.lang = LCFG.speech; u.rate = S.settings.rate; if (pitch) u.pitch = pitch;
-    const v = voices.find(v => v.lang && v.lang.replace('_', '-').toLowerCase() === LCFG.speech.toLowerCase()) || voices.find(v => LCFG.vre.test(v.lang || ''));
+    const v = bestVoice();
     if (v) u.voice = v; else if (voices.length && !warned) { warned = true; toast(`Nincs ${LCFG.adj} hang telepítve – a telefon beállításaiban (Kisegítő lehetőségek › Felolvasás) adhatsz hozzá.`); }
     speechSynthesis.speak(u);
   } catch (e) {}
