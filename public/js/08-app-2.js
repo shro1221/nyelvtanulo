@@ -19,21 +19,40 @@ function buildQueue(lesson) {
   }
   if (GRAM[u.t] && (lesson.key.endsWith('l0') || lesson.type === 's')) q.push({ k: 'gram', ui: lesson.ui, again: lesson.type === 's' });
   if (lesson.type === 'w') {
-    const ws = lesson.words;
+    const ws = lesson.words, letters = u.pron || (u.track === 'abc' && !u.S.length);
+    // 1. bemutatás + azonnali felismerés
     ws.forEach(w => { q.push({ k: 'intro', w }); q.push({ k: 'mc', m: 'hz2hu', w }); });
     q.push({ k: 'match', ws: shuffle(ws).slice(0, 4) });
-    const mix = []; ws.forEach(w => (u.pron ? ['listen', 'tone'] : shuffle(['hu2hz', 'listen', 'tone']).slice(0, 2)).forEach(m => mix.push({ k: 'mc', m, w })));
-    q.push(...shuffle(mix));
+    // 2. vegyes gyakorlás + korábbi szavak ismétlése
+    const mix = []; ws.forEach(w => (u.pron ? ['listen', 'tone'] : [shuffle(['hu2hz', 'listen', 'tone'])[0]]).forEach(m => mix.push({ k: 'mc', m, w })));
+    const rev = reviewWords(lesson, 3).map(w => ({ k: 'mc', m: shuffle(['hz2hu', 'hu2hz'])[0], w, rev: true }));
+    q.push(...shuffle(mix.concat(rev)));
+    // 3. aktív felidézés: beírás emlékezetből
+    if (!letters) shuffle(ws).forEach(w => q.push({ k: 'type', w }));
   } else {
     q.push({ k: 'match', ws: shuffle(lesson.words).slice(0, 4) });
-    const ss = shuffle(lesson.sents), lw = shuffle(lesson.words);
-    ss.forEach((s, i) => { q.push({ k: 'build', s }); if (i < 2) q.push({ k: 'smean', s }); if (i === 1 || i === 3) q.push({ k: 'mc', m: 'listen', w: lw[i] }); });
+    const ss = shuffle(lesson.sents), later = [];
+    for (let i = 0; i < ss.length; i += 2) {
+      const a = ss[i], b = ss[i + 1];
+      q.push({ k: 'sintro', s: a }); if (b) q.push({ k: 'sintro', s: b });
+      if (b) { q.push({ k: 'smean', s: a, sents: lesson.sents }); q.push({ k: 'build', s: b }); later.push(a); }
+      else q.push({ k: 'build', s: a });
+    }
+    const lw = shuffle(lesson.words);
+    q.push(...shuffle(later.map(s => ({ k: 'build', s })).concat(lw.slice(0, 2).map(w => ({ k: 'mc', m: 'listen', w })))));
   }
   return q;
 }
+// korábbi leckék szavai közül a leggyengébbek (alacsony szint, régen látott)
+function reviewWords(lesson, n) {
+  const own = new Set(lesson.words.map(w => w.id));
+  const pool = LESSONS.filter(l => l.track === lesson.track && S.done[l.key] && l.type === 'w').flatMap(l => l.words).filter(w => !own.has(w.id));
+  const uniq = [...new Map(pool.map(w => [w.id, w])).values()];
+  return shuffle(uniq).sort((a, b) => ((S.progress[a.id] || {}).box || 0) - ((S.progress[b.id] || {}).box || 0)).slice(0, n);
+}
 function startLesson(i) {
   const lesson = LESSONS[i];
-  L = { i, lesson, pool: optionPool(lesson), queue: buildQueue(lesson), done: 0, correct: 0, wrong: 0, t0: Date.now(), ex: null };
+  L = { i, lesson, pool: optionPool(lesson), queue: buildQueue(lesson), done: 0, correct: 0, wrong: 0, missed: new Map(), t0: Date.now(), ex: null };
   $('#lesson').classList.remove('hidden'); document.body.classList.add('locked');
   resetClose(); next();
 }
@@ -55,7 +74,8 @@ function next() {
   if (!L.ex) return L.test ? finishTest() : L.skip ? finishSkip() : finishLesson();
   L.sel = null; L.answered = false;
   $('#lFoot').className = 'l-foot'; $('#lBody').scrollTop = 0;
-  ({ intro: rIntro, mc: rMC, match: rMatch, build: rBuild, smean: rSmean, fix: rFix, gram: rGram, dread: rDread, dturn: rDturn, dlisten: rDlisten })[L.ex.k](L.ex);
+  ({ intro: rIntro, mc: rMC, match: rMatch, build: rBuild, smean: rSmean, fix: rFix, gram: rGram, dread: rDread, dturn: rDturn, dlisten: rDlisten, sintro: rSintro, type: rType })[L.ex.k](L.ex);
+  if (L.ex && L.ex.rev) { const t = $('.l-title'); if (t) t.insertAdjacentHTML('beforebegin', '<div class="rev-tag">Ismétlés egy korábbi leckéből</div>'); }
   if (L.test) { const t = $('.l-title'); if (t) t.insertAdjacentHTML('beforebegin', `<div class="pill" style="margin-bottom:6px">${L.ex.sec[0] === 'u' ? 'HSK 1' : L.ex.sec === 'h2' ? 'HSK 2' : 'HSK 3'}</div>`); }
 }
 function foot(html) { $('#lFootIn').innerHTML = html; }
@@ -128,6 +148,34 @@ function rDlisten(ex) {
     <div class="opts">${ex.opts.map((o, k) => `<button class="opt" data-i="${k}">${o.html}</button>`).join('')}</div>`;
   if (!off) { $('#sp').onclick = () => speak(x.zh, PITCH.A); speak(x.zh, PITCH.A); }
   bindOpts(); checkFoot(false);
+}
+function rSintro({ s }) {
+  $('#lBody').innerHTML = `<div class="l-title">Új mondat</div><div class="sint"><button class="spk" id="sp" aria-label="Meghallgatom">${SPK}</button><div class="hz">${sentHzHTML(s)}</div>${pyOn() ? `<div class="py">${pyHTML(s.py)}</div>` : ''}<div class="hu">${esc(s.hu)}</div></div>
+    <p class="small muted" style="margin:16px 0 6px">Szóról szóra:</p>${breakdown(s)}<p class="small muted">Nézd meg jól, és mondd ki hangosan – hamarosan neked kell összeraknod.</p>`;
+  $('#sp').onclick = () => speak(s.zh); autoSay(s.zh);
+  foot(`<button class="btn primary block" id="nx">Megjegyeztem</button>`); $('#nx').onclick = next;
+}
+const normType = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ʿʾ'’`\-\s.,!?0-9]/g, '').replace(/v/g, ZH ? 'u' : 'v');
+function rType(ex) {
+  const w = ex.w;
+  $('#lBody').innerHTML = `<div class="l-title">Írd le ${ZH ? 'pinyinnel' : 'latin betűkkel'}, emlékezetből</div><div class="type-q">„${esc(w.hu)}”</div>
+    <input class="type-in" id="typeIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${ZH ? 'pl. ni hao (tónusjel nem kell)' : 'pl. shukran'}">
+    <button class="btn text" id="hintBtn" style="margin-top:10px;padding:6px 0">Segítség: mutasd az ${ZH ? 'írásjegyet' : 'arab írást'}</button><div class="hint-box hidden" id="hintBox"><span class="hz">${esc(w.hz)}</span></div>`;
+  const inp = $('#typeIn'); setTimeout(() => { try { inp.focus(); } catch (e) {} }, 50);
+  $('#hintBtn').onclick = () => { $('#hintBox').classList.remove('hidden'); $('#hintBtn').classList.add('hidden'); ex.hinted = true; };
+  foot(`<div class="row"><button class="btn" id="idk">Nem tudom</button><button class="btn green grow" id="chk" disabled>Ellenőrzés</button></div>`);
+  inp.oninput = () => { $('#chk').disabled = !inp.value.trim(); };
+  inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim() && !L.answered) checkType(); };
+  $('#chk').onclick = () => checkType(false); $('#idk').onclick = () => checkType(true);
+}
+function checkType(gaveUp) {
+  const ex = L.ex, w = ex.w, inp = $('#typeIn');
+  const ok = !gaveUp && normType(inp.value) === normType(w.py);
+  inp.disabled = true; inp.classList.add(ok ? 'ok' : 'bad');
+  ok ? L.correct++ : (L.wrong++, L.missed.set(w.id, w));
+  if (!ok) L.queue.push({ k: 'type', w });
+  autoSay(w.hz);
+  feedback(ok, ok ? 'Pontosan!' : 'A helyes válasz:', `<span class="hz">${hzHTML(w)}</span> ${pyHTML(w.py)} – ${esc(w.hu)}`);
 }
 function rGram({ ui, again }) {
   $('#lBody').innerHTML = `<div class="l-title">${again ? 'Ismétlés: nyelvtan' : 'Nyelvtan'}</div><p class="muted" style="margin:-12px 0 16px">${esc(UNITS[ui].t)}</p>${gramHTML(ui)}`;
@@ -244,6 +292,7 @@ function check() {
     else { const w = ex.w; msg = `<span class="hz">${hzHTML(w)}</span> ${pyHTML(w.py)} – ${esc(w.hu)}`; autoSay(w.hz); }
   }
   ok ? L.correct++ : L.wrong++;
+  if (!ok && L.missed) { if (ex.w) L.missed.set(ex.w.id, ex.w); else if (ex.s) L.missed.set(ex.s.zh, ex.s); }
   if (!ok && L.skip) { L.hearts--; drawHearts(); }
   if (!ok && !L.skip) L.queue.push({ ...ex, opts: undefined, tiles: undefined, ans: undefined, msg: undefined });
   feedback(ok, ok ? shuffle(ZH ? ['Helyes!', 'Szuper!', 'Ügyes!', '太好了!'] : ['Helyes!', 'Szuper!', 'Ügyes!', 'ممتاز!'])[0] : 'Helyes válasz:', msg);
@@ -258,6 +307,7 @@ function finishLesson() {
   const l = L.lesson, first = !S.done[l.key];
   const acc = Math.round(L.correct / Math.max(1, L.correct + L.wrong) * 100);
   const stars = acc >= 95 ? 3 : acc >= 75 ? 2 : 1;
+  if (stars < 2) return lessonFailed(acc);
   const xp = (first ? 10 : 5) + (L.wrong === 0 ? 5 : 0);
   S.xp += xp; dayStat().xp += xp;
   S.done[l.key] = Math.max(S.done[l.key] || 0, stars);
@@ -275,6 +325,23 @@ function finishLesson() {
   $$('.sumlist [data-say]').forEach(el => el.onclick = () => speak(el.dataset.say));
   $('#lFoot').className = 'l-foot';
   foot(`<button class="btn primary block" id="nx">Folytatás</button>`);
+  $('#nx').onclick = quitLesson;
+  L.ex = null;
+}
+
+function lessonFailed(acc) {
+  const l = L.lesson, i = L.i, missed = [...L.missed.values()];
+  $('#lBar').style.width = '100%';
+  $('#lBody').innerHTML = `<div class="end"><div class="end-k">${esc(l.title)}</div><h2>Ez most nem lett meg</h2><div style="font-size:20px;color:var(--accent);letter-spacing:3px">★<span style="color:var(--rule)">★★</span></div>
+    <div class="endstats"><div class="es"><small>Pontosság</small>${acc}%</div><div class="es"><small>Kell legalább</small>75%</div><div class="es"><small>Hibás</small>${L.wrong}</div></div>
+    <p class="muted">A továbblépéshez legalább 2 csillag kell. Csináld meg még egyszer – a második kör mindig jobban megy.</p></div>
+    ${missed.length ? `<h3 style="margin-top:14px">Ezeket nézd át</h3><div class="list sumlist">${missed.map(m => m.toks
+      ? `<div class="item" data-say="${esc(m.zh)}"><span class="grow"><div class="hz" style="font-size:20px">${sentHzHTML(m)}</div><div class="ihu">${esc(m.hu)}</div></span><span class="spk">${SPK}</span></div>`
+      : `<div class="item" data-say="${esc(m.hz)}"><span class="hz ihz">${hzHTML(m)}</span><span class="grow"><div class="ipy">${pyHTML(m.py)}</div><div class="ihu">${esc(m.hu)}</div></span><span class="spk">${SPK}</span></div>`).join('')}</div>` : ''}`;
+  $$('.sumlist [data-say]').forEach(el => el.onclick = () => speak(el.dataset.say));
+  $('#lFoot').className = 'l-foot';
+  foot(`<button class="btn primary block" id="again">Újra a leckét</button><button class="btn text block" id="nx" style="margin-top:8px">Most nem</button>`);
+  $('#again').onclick = () => startLesson(i);
   $('#nx').onclick = quitLesson;
   L.ex = null;
 }
@@ -442,25 +509,48 @@ function endReview() { const n = R.total; R = null; toast(`Kész! ${n} szót ism
 
 // ================= SZÓTÁR =================
 let dictCat = 'all';
+const trackOf = w => w.cat === MYCAT ? MYCAT : (w.track || (ZH ? 'h1' : 'a1'));
+const isKnown = w => !!S.progress[w.id] || w.cat === MYCAT;
 function renderDict() {
-  const cats = ['all', '1', '2', '3', 'life', 'el', 'sl'].concat(S.custom.length ? [MYCAT] : []);
-  $('#dictCats').innerHTML = cats.map(c => `<button class="chip ${c === dictCat ? 'on' : ''}" data-c="${esc(c)}">${c === 'all' ? 'Mind' : /^\d$/.test(c) ? 'HSK ' + c : TRACKS[c] ? TRACKS[c].ic + ' ' + TRACKS[c].n : esc(c)}</button>`).join('');
+  const all = allWords(), learned = all.filter(isKnown);
+  const cats = ['all'].concat(Object.keys(TRACKS).filter(t => learned.some(w => trackOf(w) === t)), learned.some(w => w.cat === MYCAT) ? [MYCAT] : []);
+  if (!cats.includes(dictCat)) dictCat = 'all';
+  $('#dictCats').innerHTML = cats.length > 2 ? cats.map(c => `<button class="chip ${c === dictCat ? 'on' : ''}" data-c="${esc(c)}">${c === 'all' ? 'Mind' : TRACKS[c] ? TRACKS[c].n : esc(c)}</button>`).join('') : '';
   $$('#dictCats .chip').forEach(b => b.onclick = () => { dictCat = b.dataset.c; renderDict(); });
   const q = $('#search').value.trim(), nq = norm(q);
-  let list = allWords();
-  if (dictCat !== 'all') list = list.filter(w => /^\d$/.test(dictCat) ? w.lvl === +dictCat && /^h\d$/.test(w.track || 'h1') : TRACKS[dictCat] ? w.track === dictCat : w.cat === dictCat);
+  let list = learned;
+  if (dictCat !== 'all') list = list.filter(w => trackOf(w) === dictCat);
   if (q) list = list.filter(w => w.hz.includes(q) || norm(w.py).includes(nq) || norm(w.hu).includes(nq));
-  $('#dictInfo').textContent = `${list.length} szó · koppints a kiejtéshez · ● tanult`;
-  $('#dictList').innerHTML = list.length ? list.map(w => {
-    const p = S.progress[w.id], mine = w.cat === MYCAT;
-    return `<div class="item" data-id="${esc(w.id)}"><span class="lvl l${p ? p.box : 0}"></span><span class="hz ihz">${hzHTML(w)}</span><span class="grow"><div class="ipy">${pyHTML(w.py)}</div><div class="ihu">${esc(w.hu)}</div></span>${mine ? `<button class="del" data-del="${esc(w.id)}" aria-label="Törlés">×</button>` : ''}</div>`;
-  }).join('') : `<div class="item muted">Nincs találat.</div>`;
-  $$('#dictList .item[data-id]').forEach(el => el.onclick = () => speak(byId(el.dataset.id).hz));
+  $('#dictInfo').textContent = learned.length ? `${learned.length} szó a szótáradban. Még ${all.length - learned.length} vár rád a leckékben. Koppints egy szóra a részletekért.` : '';
+  $('#dictList').innerHTML = !learned.length
+    ? `<div style="padding:22px 2px"><h3>A szótárad még üres</h3><p class="muted" style="margin:0">Minden elvégzett lecke szavai ide kerülnek, így a szótár veled együtt bővül. Saját szót is felvehetsz fent.</p></div>`
+    : list.length ? list.map(w => {
+      const p = S.progress[w.id], mine = w.cat === MYCAT;
+      return `<div class="item" data-id="${esc(w.id)}"><span class="lvl l${p ? p.box : 0}"></span><span class="hz ihz">${hzHTML(w)}</span><span class="grow"><div class="ipy">${pyHTML(w.py)}</div><div class="ihu">${esc(w.hu)}</div></span>${mine ? `<button class="del" data-del="${esc(w.id)}" aria-label="Törlés">×</button>` : ''}</div>`;
+    }).join('') : `<div class="item muted">Nincs találat.</div>`;
+  $$('#dictList .item[data-id]').forEach(el => el.onclick = () => openWordSheet(byId(el.dataset.id)));
   $$('#dictList [data-del]').forEach(b => b.onclick = e => {
     e.stopPropagation();
     if (b.dataset.armed) { S.custom = S.custom.filter(w => w.id !== b.dataset.del); delete S.progress[b.dataset.del]; save(); renderDict(); toast('Törölve'); }
     else { b.dataset.armed = 1; b.textContent = '✓?'; b.style.color = 'var(--bad)'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = '×'; b.style.color = ''; } }, 2500); }
   });
+}
+function openWordSheet(w) {
+  if (!w) return;
+  const p = S.progress[w.id] || { box: 0, due: today() }, d = p.due - today();
+  const lvl = p.box >= 4 ? 'Jól megy' : p.box >= 2 ? 'Tanulod' : 'Új szó';
+  const due = d <= 0 ? 'ma' : d === 1 ? 'holnap' : `${d} nap múlva`;
+  const ex = exampleFor(w);
+  $('#sheetHost').innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true">
+    <div class="row between"><p class="sheet-k" style="margin:0">${esc(w.cat || '')}</p><button class="spk" id="wsSp" aria-label="Meghallgatom">${SPK}</button></div>
+    <div class="hz ws-big">${hzHTML(w)}</div><div style="text-align:center;font-size:20px;font-weight:600">${pyHTML(w.py)}</div><div style="text-align:center;font-size:18px;margin-top:4px">${esc(w.hu)}</div>
+    <div class="ws-meta"><span>Szint: <b style="color:var(--ink)">${lvl}</b></span><span>Következő ismétlés: <b style="color:var(--ink)">${due}</b></span></div>
+    ${ex ? `<div class="ex-sent"><div class="ex-k">Példa <button class="spk" id="wsEx" aria-label="Példa meghallgatása">${SPK}</button></div><div class="hz">${sentHzHTML(ex)}</div>${pyOn() ? `<div class="muted">${esc(ex.py)}</div>` : ''}<div>${esc(ex.hu)}</div></div>` : ''}
+    <button class="btn text block" id="clS" style="margin-top:10px">Bezárás</button></div></div>`;
+  $('#ov').onclick = e => { if (e.target.id === 'ov') closeSheet(); };
+  $('#clS').onclick = closeSheet; $('#wsSp').onclick = () => speak(w.hz);
+  if (ex) $('#wsEx').onclick = () => speak(ex.zh);
+  speak(w.hz);
 }
 $('#search').oninput = renderDict;
 $('#addToggle').onclick = () => { $('#addForm').classList.toggle('hidden'); $('#fHz').focus(); };
@@ -495,7 +585,21 @@ function renderProfile() {
   $('#setListen').classList.toggle('on', S.settings.listenOn && !paused);
   $('#listenNote').textContent = paused ? `Szünetel ${new Date(S.settings.noListenUntil).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}-ig` : S.settings.listenOn ? '' : 'Kikapcsolva';
   $('#setRate').value = S.settings.rate;
+  renderVoiceSelect();
 }
+const VTAG = ['gyenge', '', 'online', 'javított', 'prémium'];
+function renderVoiceSelect() {
+  const sel = $('#setVoice'); if (!sel) return;
+  const vs = sortedVoices(), cur = bestVoice();
+  sel.innerHTML = `<option value="">Automatikus${cur ? ` (${esc(cur.name)})` : ''}</option>` + vs.map(v => `<option value="${esc(v.name)}" ${S.settings.voiceName === v.name ? 'selected' : ''}>${esc(v.name)}${VTAG[voiceTier(v)] ? ` – ${VTAG[voiceTier(v)]}` : ''}</option>`).join('');
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const good = vs.some(v => voiceTier(v) >= 3);
+  $('#voiceHelp').textContent = !vs.length ? `Nincs ${LCFG.adj} hang ezen az eszközön, ezért nem tud felolvasni.`
+    : good ? 'A legjobb hang automatikusan ki van választva. Ha más tetszik jobban, itt átállíthatod.'
+    : ios ? `Sokkal szebb hangot kapsz, ha letöltesz egyet: iPhone Beállítások → Kisegítő lehetőségek → Felolvasott tartalom → Hangok → ${ZH ? 'Kínai' : 'Arab'} → válassz egy „Prémium” vagy „Javított” hangot (${ZH ? 'pl. Lili, Tingting vagy Yu-shu' : 'pl. Majed'}), töltsd le, majd nyisd meg újra az appot.`
+    : `Ezen az eszközön csak egyszerű hang van. Windowson a Microsoft Edge böngészőben természetes („Natural”) ${LCFG.adj} hangok is vannak, azok sokkal jobbak.`;
+}
+function onVoicesLoaded() { const v = document.getElementById('v-prof'); if (v && v.classList.contains('on')) renderVoiceSelect(); }
 $$('#setGoal button').forEach(b => b.onclick = () => { S.settings.goal = +b.dataset.v; save(); renderProfile(); renderHeader(); });
 $('#setPy').onclick = () => { S.settings.showPy = !S.settings.showPy; save(); renderProfile(); };
 $('#setListen').onclick = () => {
@@ -507,6 +611,7 @@ $('#setAuto').onclick = () => { S.settings.autoSpeak = !S.settings.autoSpeak; sa
 $('#setRate').oninput = e => { S.settings.rate = +e.target.value; save(); };
 $('#pTest').onclick = startTest;
 $('#testVoice').onclick = () => speak(LCFG.sample);
+$('#setVoice').onchange = e => { S.settings.voiceName = e.target.value; save(); renderVoiceSelect(); speak(LCFG.sample); };
 $('#expBtn').onclick = async () => {
   const txt = JSON.stringify({ app: 'nyelvtanulo', lang: LANGC, data: S });
   try { await navigator.clipboard.writeText(txt); toast('A haladás a vágólapra került. Az új helyen a „Haladás betöltése” gombbal illeszd be.'); }
