@@ -184,14 +184,53 @@ const listenOff = () => !S.settings.listenOn || Date.now() < (S.settings.noListe
 function autoSay(text) { if (S.settings.autoSpeak && !listenOff()) speak(text); }
 function pauseListening() {
   S.settings.noListenUntil = Date.now() + 3600e3; save();
-  try { speechSynthesis.cancel(); } catch (e) {}
+  stopAudio();
   toast('Hallgatós feladatok kikapcsolva 1 órára. A Profilban visszakapcsolhatod.');
 }
+// ---- felvett hangok a szerverről (tools/hangok.sh készíti); ahol nincs, a telefon felolvasója szól ----
+const AUD_BASE = `audio/${LANGC}/`;
+let AUD = null, audQ = [], audCur = null;
+fetch(AUD_BASE + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
+  .then(j => { if (j && typeof j === 'object' && Object.keys(j).length) { AUD = j; if (typeof onVoicesLoaded === 'function') onVoicesLoaded(); } }).catch(() => {});
+const audEl = new Audio();
+try { audEl.preload = 'auto'; audEl.preservesPitch = true; audEl.webkitPreservesPitch = true; } catch (e) {}
+const audCount = () => AUD ? Object.keys(AUD).length : 0;
+function audUrl(text, pitch) {
+  if (!AUD || !text) return null;
+  const b = pitch && typeof PITCH !== 'undefined' && pitch === PITCH.B;
+  const f = b ? (AUD['B|' + text] || AUD[text]) : (AUD[text] || AUD['B|' + text]);
+  return f ? AUD_BASE + f.split('/').map(encodeURIComponent).join('/') : null;
+}
+function stopAudio() { audQ = []; audCur = null; try { audEl.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
+function playAud(it) {
+  audCur = it;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  const r = Math.max(0.5, Math.min(1.5, (S.settings.rate || 0.8) / 0.8));
+  audEl.src = it.url; audEl.defaultPlaybackRate = r; audEl.playbackRate = r;
+  const pr = audEl.play();
+  if (pr && pr.catch) pr.catch(() => { if (audCur === it) { audCur = null; ttsSpeak(it.text, it.pitch); } });
+}
+audEl.onended = () => { audCur = null; const n = audQ.shift(); if (n) n.url ? playAud(n) : (ttsSpeak(n.text, n.pitch), audEl.onended()); };
+audEl.onerror = () => { const it = audCur; if (!it) return; audCur = null; ttsSpeak(it.text, it.pitch); };
 function sayAll(items) {
-  if (!('speechSynthesis' in window)) return speak(items[0] && items[0].text);
-  try { speechSynthesis.cancel(); items.forEach(it => speak(it.text, it.pitch, true)); } catch (e) {}
+  items = (items || []).filter(it => it && it.text);
+  if (!items.length) return;
+  if (items.every(it => audUrl(it.text, it.pitch))) {
+    stopAudio(); audQ = items.slice(1).map(it => ({ text: it.text, pitch: it.pitch, url: audUrl(it.text, it.pitch) }));
+    return playAud({ text: items[0].text, pitch: items[0].pitch, url: audUrl(items[0].text, items[0].pitch) });
+  }
+  if (!('speechSynthesis' in window)) return speak(items[0].text);
+  try { stopAudio(); items.forEach(it => ttsSpeak(it.text, it.pitch, true)); } catch (e) {}
 }
 function speak(text, pitch, queue) {
+  if (!text) return;
+  const url = audUrl(text, pitch);
+  if (!url) { try { audEl.pause(); } catch (e) {} return ttsSpeak(text, pitch, queue); }
+  const it = { text, pitch, url };
+  if (queue && audCur) { audQ.push(it); return; }
+  audQ = []; playAud(it);
+}
+function ttsSpeak(text, pitch, queue) {
   if (!text) return;
   if (!('speechSynthesis' in window)) { if (!warned) { warned = true; toast('Ez a böngésző nem tud felolvasni.'); } return; }
   try {
