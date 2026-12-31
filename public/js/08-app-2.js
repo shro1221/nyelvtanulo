@@ -63,7 +63,7 @@ $('#lClose').onclick = () => {
   if (b.dataset.armed) { quitLesson(); return; }
   b.dataset.armed = 1; b.classList.add('armed'); b.textContent = 'Kilépés? A haladás elvész'; setTimeout(() => { if (L) resetClose(); }, 3000);
 };
-function quitLesson() { L = null; try { speechSynthesis.cancel(); } catch (e) {} $('#lesson').classList.add('hidden'); document.body.classList.remove('locked'); show($('.view.on').id); }
+function quitLesson() { L = null; stopAudio(); $('#lesson').classList.add('hidden'); document.body.classList.remove('locked'); show($('.view.on').id); }
 function setBar() { const tot = L.done + L.queue.length + (L.ex ? 1 : 0); $('#lBar').style.width = (L.done / Math.max(1, tot) * 100) + '%'; }
 function next() {
   if (L.ex) L.done++;
@@ -594,6 +594,7 @@ function renderVoiceSelect() {
   sel.innerHTML = `<option value="">Automatikus${cur ? ` (${esc(cur.name)})` : ''}</option>` + vs.map(v => `<option value="${esc(v.name)}" ${S.settings.voiceName === v.name ? 'selected' : ''}>${esc(v.name)}${VTAG[voiceTier(v)] ? ` – ${VTAG[voiceTier(v)]}` : ''}</option>`).join('');
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const good = vs.some(v => voiceTier(v) >= 3);
+  if (audCount()) { $('#voiceHelp').textContent = `A szerveren ${audCount()} felvett hang van, ezek szólnak. Az itt választott hang csak ott szól, ahol nincs felvétel (pl. saját szavaknál).`; return; }
   $('#voiceHelp').textContent = !vs.length ? `Nincs ${LCFG.adj} hang ezen az eszközön, ezért nem tud felolvasni.`
     : good ? 'A legjobb hang automatikusan ki van választva. Ha más tetszik jobban, itt átállíthatod.'
     : ios ? `Sokkal szebb hangot kapsz, ha letöltesz egyet: iPhone Beállítások → Kisegítő lehetőségek → Felolvasott tartalom → Hangok → ${ZH ? 'Kínai' : 'Arab'} → válassz egy „Prémium” vagy „Javított” hangot (${ZH ? 'pl. Lili, Tingting vagy Yu-shu' : 'pl. Majed'}), töltsd le, majd nyisd meg újra az appot.`
