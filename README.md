@@ -52,3 +52,18 @@ A `docker-compose.yml`-ben a `"8484:8080"` sor első számát írd át, majd `do
 - `public/index.html`, `public/style.css`, `public/js/*.js` – az app (a `js` fájlok sorrendben töltődnek be)
 - `server.js` – kiszolgálás + mentés (`/api/state/<nyelv>`)
 - `data/` – a haladásod (nincs a tárolóban)
+
+## Felolvasott hangok (ajánlott)
+
+A telefon beépített felolvasója helyett természetes, neurális hangok is szólhatnak.
+Ezeket egyszer kell legenerálni a szerveren (kb. 2000 rövid MP3, 20–40 perc, 30–60 MB):
+
+```sh
+cd ~/nyelvtanulo
+sh tools/hangok.sh
+```
+
+- A hangok a `public/audio/zh` és `public/audio/ar` mappába kerülnek (nincsenek a GitHubon).
+- Újrafuttatva csak a hiányzókat készíti el; ha új leckék jönnek, a frissítő script ezt magától megteszi.
+- Saját felvétel: tedd a `public/audio/zh/sajat/` (vagy `ar/sajat/`) mappába, a fájl neve legyen pontosan a szöveg, pl. `你好.mp3`, majd futtasd újra a scriptet. Ilyenkor az szól a gépi hang helyett.
+- Ahol nincs hangfájl (pl. saját szavaknál), ott a telefon felolvasója szól.

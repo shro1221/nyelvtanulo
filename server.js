@@ -14,7 +14,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml; charset=utf-8', '.ico': 'image/x-icon',
+  '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml; charset=utf-8', '.ico': 'image/x-icon',
 };
 
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -74,9 +74,18 @@ const server = http.createServer(async (req, res) => {
     const file = path.normalize(path.join(PUBLIC_DIR, p));
     if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, 'Nincs ilyen oldal', 'text/plain; charset=utf-8');
     const type = TYPES[path.extname(file)] || 'application/octet-stream';
-    const mtime = fs.statSync(file).mtime.toUTCString();
+    const st = fs.statSync(file), mtime = st.mtime.toUTCString();
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {   // részletes letöltés (az iPhone így kéri a hangfájlokat)
+      let start = range[1] ? +range[1] : Math.max(0, st.size - +range[2]);
+      let end = range[1] && range[2] ? Math.min(+range[2], st.size - 1) : st.size - 1;
+      if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'Last-Modified': mtime });
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
     if (req.headers['if-modified-since'] === mtime) { res.writeHead(304); return res.end(); }
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'Last-Modified': mtime });
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'Last-Modified': mtime });
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).pipe(res);
   } catch (e) {

@@ -9,4 +9,8 @@ NEW=$(git rev-parse HEAD)
 if git diff --name-only "$OLD" "$NEW" | grep -qE '^(server\.js|docker-compose\.yml)$'; then
   docker compose up -d --force-recreate
 fi
+# ha új szavak/mondatok jöttek és már vannak hangok, a hiányzókat a háttérben elkészíti
+if git diff --name-only "$OLD" "$NEW" | grep -q '^public/audio/szovegek-' && [ -f public/audio/zh/index.json -o -f public/audio/ar/index.json ]; then
+  nohup sh tools/hangok.sh >> hangok.log 2>&1 &
+fi
 echo "$(date '+%F %T') frissítve: $NEW"

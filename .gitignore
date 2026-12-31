@@ -1,2 +1,6 @@
 data/
 *.zip
+public/audio/zh/
+public/audio/ar/
+hangok.log
+.hangok.lock/
