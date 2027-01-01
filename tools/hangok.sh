@@ -18,5 +18,5 @@ fi
 
 mkdir -p public/audio
 $DOCKER run --rm -v "$PWD":/app -w /app -e OWN="$(id -u):$(id -g)" $IMG sh -c '
-  pip install -q --disable-pip-version-check --root-user-action=ignore edge-tts && python -u tools/hangok.py "$@"
+  apk add -q --no-cache ffmpeg && pip install -q --disable-pip-version-check --root-user-action=ignore edge-tts && python -u tools/hangok.py "$@"
   chown -R "$OWN" public/audio' sh "$@"

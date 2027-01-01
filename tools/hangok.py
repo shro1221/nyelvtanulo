@@ -14,6 +14,7 @@ import asyncio
 import hashlib
 import json
 import os
+import shutil
 import sys
 import time
 
@@ -32,8 +33,33 @@ SAVE_EVERY = 100       # ennyi új fájl után frissíti az index.json-t
 SLEEP = float(os.environ.get("HANGOK_SLEEP", "1"))
 
 
-def fname(voice, text):
-    return hashlib.md5(f'{voice}|{RATE}|{text}'.encode('utf-8')).hexdigest()[:16] + '.mp3'
+# Csend a hang elejére és végére: a telefon lejátszója különben levágja az első/utolsó hangokat.
+PAD_START_MS = 350
+PAD_END_S = 0.35
+VER = 'p1'   # ha a feldolgozás változik, ezt kell átírni – a régi fájlokat újrafeldolgozza
+
+
+def fname(voice, text, ver=VER):
+    key = f'{voice}|{RATE}|{text}' + (f'|{ver}' if ver else '')
+    return hashlib.md5(key.encode('utf-8')).hexdigest()[:16] + '.mp3'
+
+
+async def pad(src, dst):
+    """Csendet tesz a hang elé és mögé, és egységes MP3-ba menti."""
+    part = dst + '.part'
+    proc = await asyncio.create_subprocess_exec(
+        'ffmpeg', '-loglevel', 'error', '-y', '-i', src,
+        '-af', f'adelay={PAD_START_MS}:all=1,apad=pad_dur={PAD_END_S}',
+        '-ac', '1', '-ar', '24000', '-b:a', '64k', '-f', 'mp3', part)
+    await proc.wait()
+    if proc.returncode != 0 or not os.path.exists(part) or os.path.getsize(part) < 400:
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        return False
+    os.replace(part, dst)
+    return True
 
 
 def write_index(lang, items):
@@ -59,11 +85,14 @@ async def make(text, voice, path):
     err = None
     for attempt in range(5):
         try:
-            part = path + '.part'
+            part = path + '.raw'
             await edge_tts.Communicate(text, voice, rate=RATE).save(part)
             if os.path.getsize(part) < 400:
                 raise RuntimeError('üres hangfájl jött vissza')
-            os.replace(part, path)
+            ok = await pad(part, path)
+            os.remove(part)
+            if not ok:
+                raise RuntimeError('a hang feldolgozása nem sikerült')
             return True
         except Exception as e:  # hálózati hiba, túl sok kérés stb. – vár és újrapróbálja
             err = e
@@ -86,7 +115,7 @@ async def run_lang(lang):
     folder = os.path.join(AUDIO, lang)
     os.makedirs(folder, exist_ok=True)
     todo = [(t, w) for t, w in items if not os.path.exists(os.path.join(folder, fname(VOICES[lang][w], t)))]
-    print(f'{lang}: {len(items)} szöveg, ebből {len(todo)} hiányzik', flush=True)
+    print(f'{lang}: {len(items)} szöveg, ebből {len(todo)} elkészítendő', flush=True)
     sem = asyncio.Semaphore(PARALLEL)
     done = ok = 0
     t0 = time.time()
@@ -95,7 +124,12 @@ async def run_lang(lang):
         nonlocal done, ok
         async with sem:
             voice = VOICES[lang][who]
-            if await make(text, voice, os.path.join(folder, fname(voice, text))):
+            dst = os.path.join(folder, fname(voice, text))
+            old = os.path.join(folder, fname(voice, text, ver=''))
+            if os.path.exists(old) and await pad(old, dst):   # régi, vágatlan fájl: csak újrafeldolgozza
+                os.remove(old)
+                ok += 1
+            elif await make(text, voice, dst):
                 ok += 1
             done += 1
             if done % SAVE_EVERY == 0:
@@ -108,6 +142,8 @@ async def run_lang(lang):
 
 
 async def main():
+    if not shutil.which('ffmpeg'):
+        sys.exit('Hiányzik az ffmpeg (a tools/hangok.sh telepíti).')
     langs = [a for a in sys.argv[1:] if a in VOICES] or list(VOICES)
     for lang in langs:
         await run_lang(lang)
